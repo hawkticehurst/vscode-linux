@@ -21,6 +21,7 @@ case "${CHANNEL}" in
     APP_ID="com.visualstudio.code"
     EXECUTABLE="code"
     DESKTOP_ID="code"
+    APPIMAGE_CLASS="visual_studio_code"
     DESKTOP_SOURCE="${REPO_ROOT}/flatpak/stable/com.visualstudio.code.desktop"
     URL_HANDLER_SOURCE="${REPO_ROOT}/flatpak/stable/com.visualstudio.code-url-handler.desktop"
     PNG_GLOB="${REPO_ROOT}/assets/icons/vscode_*.png"
@@ -30,6 +31,7 @@ case "${CHANNEL}" in
     APP_ID="com.visualstudio.code.insiders"
     EXECUTABLE="code-insiders"
     DESKTOP_ID="code-insiders"
+    APPIMAGE_CLASS="visual_studio_code__insiders"
     DESKTOP_SOURCE="${REPO_ROOT}/flatpak/insiders/com.visualstudio.code.insiders.desktop"
     URL_HANDLER_SOURCE="${REPO_ROOT}/flatpak/insiders/com.visualstudio.code.insiders-url-handler.desktop"
     PNG_GLOB="${REPO_ROOT}/assets/icons/vscode_insiders_*.png"
@@ -86,7 +88,10 @@ exec "\${HERE}/../share/${EXECUTABLE}/${EXECUTABLE}" "\$@"
 EOF
 chmod +x "${APPDIR}/usr/bin/${EXECUTABLE}"
 
-cp "${DESKTOP_SOURCE}" "${APPDIR}/usr/share/applications/${DESKTOP_ID}.desktop"
+sed \
+  "s|^Exec=${EXECUTABLE} |Exec=${EXECUTABLE} --class=${APPIMAGE_CLASS} |" \
+  "${DESKTOP_SOURCE}" \
+  > "${APPDIR}/usr/share/applications/${DESKTOP_ID}.desktop"
 cp "${URL_HANDLER_SOURCE}" "${APPDIR}/usr/share/applications/$(basename "${URL_HANDLER_SOURCE}")"
 
 for icon_path in ${PNG_GLOB}; do
