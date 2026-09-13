@@ -20,6 +20,7 @@ case "${CHANNEL}" in
   stable)
     APP_ID="com.visualstudio.code"
     EXECUTABLE="code"
+    DESKTOP_ID="code"
     DESKTOP_SOURCE="${REPO_ROOT}/flatpak/stable/com.visualstudio.code.desktop"
     URL_HANDLER_SOURCE="${REPO_ROOT}/flatpak/stable/com.visualstudio.code-url-handler.desktop"
     PNG_GLOB="${REPO_ROOT}/assets/icons/vscode_*.png"
@@ -28,6 +29,7 @@ case "${CHANNEL}" in
   insiders)
     APP_ID="com.visualstudio.code.insiders"
     EXECUTABLE="code-insiders"
+    DESKTOP_ID="code-insiders"
     DESKTOP_SOURCE="${REPO_ROOT}/flatpak/insiders/com.visualstudio.code.insiders.desktop"
     URL_HANDLER_SOURCE="${REPO_ROOT}/flatpak/insiders/com.visualstudio.code.insiders-url-handler.desktop"
     PNG_GLOB="${REPO_ROOT}/assets/icons/vscode_insiders_*.png"
@@ -84,7 +86,7 @@ exec "\${HERE}/../share/${EXECUTABLE}/${EXECUTABLE}" "\$@"
 EOF
 chmod +x "${APPDIR}/usr/bin/${EXECUTABLE}"
 
-cp "${DESKTOP_SOURCE}" "${APPDIR}/usr/share/applications/${APP_ID}.desktop"
+cp "${DESKTOP_SOURCE}" "${APPDIR}/usr/share/applications/${DESKTOP_ID}.desktop"
 cp "${URL_HANDLER_SOURCE}" "${APPDIR}/usr/share/applications/$(basename "${URL_HANDLER_SOURCE}")"
 
 for icon_path in ${PNG_GLOB}; do
@@ -103,12 +105,12 @@ install -Dm644 \
   "${SVG_SOURCE}" \
   "${APPDIR}/usr/share/icons/hicolor/scalable/apps/${APP_ID}.svg"
 
-ln -s "usr/share/applications/${APP_ID}.desktop" "${APPDIR}/${APP_ID}.desktop"
+ln -s "usr/share/applications/${DESKTOP_ID}.desktop" "${APPDIR}/${DESKTOP_ID}.desktop"
 ln -s "usr/share/icons/hicolor/512x512/apps/${APP_ID}.png" "${APPDIR}/${APP_ID}.png"
 ln -s "${APP_ID}.png" "${APPDIR}/.DirIcon"
 
 if command -v desktop-file-validate >/dev/null 2>&1; then
-  desktop-file-validate "${APPDIR}/usr/share/applications/${APP_ID}.desktop"
+  desktop-file-validate "${APPDIR}/usr/share/applications/${DESKTOP_ID}.desktop"
 fi
 
 curl -L --fail -o "${APPIMAGETOOL_PATH}" "${APPIMAGETOOL_URL}"

@@ -26,6 +26,10 @@ chmod +x ./vscode-appimage-insiders.AppImage
 ./vscode-appimage-insiders.AppImage
 ```
 
+The AppImages expose `code.desktop` and `code-insiders.desktop` entries so
+Wayland compositors can associate their windows with the packaged product
+icons. The entries also retain `StartupWMClass` for X11/XWayland compatibility.
+
 For a GUI-based experience, you can also use [Warehouse](https://flathub.org/en/apps/io.github.flattool.Warehouse) to manage the installation of these apps.
 
 ## Usage
