@@ -62,17 +62,21 @@ jobs:
         run: |
           bash scripts/build-appimage.sh \
             insiders \
-            "${{ steps.insiders.outputs.url }}" \
+            "${{ steps.insiders.outputs.archive_path }}" \
+            "${{ steps.insiders.outputs.sha }}" \
             "${{ steps.insiders.outputs.version }}" \
             release/vscode-appimage-insiders.AppImage
 
-      - name: Tag processed Insiders archive
-        if: steps.insiders.outputs.build_needed == 'true'
+      - name: Generate release checksums
+        if: steps.insiders.outputs.should_build == 'true'
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag "${{ steps.insiders.outputs.tag }}"
-          git push origin "refs/tags/${{ steps.insiders.outputs.tag }}"
+          (
+            cd release
+            sha256sum \
+              vscode-flatpak-insider.flatpak \
+              vscode-appimage-insiders.AppImage \
+              > SHA256SUMS
+          )
 
       - name: Prepare release metadata
         if: steps.insiders.outputs.should_build == 'true'
@@ -111,6 +115,7 @@ jobs:
             gh release upload "${{ steps.release_meta.outputs.tag }}" \
               release/vscode-flatpak-insider.flatpak \
               release/vscode-appimage-insiders.AppImage \
+              release/SHA256SUMS \
               --clobber
             gh release edit "${{ steps.release_meta.outputs.tag }}" \
               --title "${{ steps.release_meta.outputs.title }}" \
@@ -119,6 +124,15 @@ jobs:
             gh release create "${{ steps.release_meta.outputs.tag }}" \
               release/vscode-flatpak-insider.flatpak \
               release/vscode-appimage-insiders.AppImage \
+              release/SHA256SUMS \
               --title "${{ steps.release_meta.outputs.title }}" \
               --notes "${{ steps.release_meta.outputs.notes }}"
           fi
+
+      - name: Tag processed Insiders archive
+        if: steps.insiders.outputs.build_needed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag "${{ steps.insiders.outputs.tag }}"
+          git push origin "refs/tags/${{ steps.insiders.outputs.tag }}"

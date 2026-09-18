@@ -4,14 +4,16 @@
   <metadata_license>MIT</metadata_license>
   <project_license>LicenseRef-proprietary=https://code.visualstudio.com/license</project_license>
   <name>Visual Studio Code</name>
-  <developer_name>Microsoft Corporation</developer_name>
+  <developer id="com.microsoft">
+    <name>Microsoft Corporation</name>
+  </developer>
   <url type="homepage">https://code.visualstudio.com</url>
-  <url type="help">https://github.com/hawkticehurst/vscode-flatpak?tab=readme-ov-file#usage</url>
+  <url type="help">https://github.com/hawkticehurst/vscode-linux?tab=readme-ov-file#usage</url>
   <summary>The open source AI code editor</summary>
   <description>
     <p>Visual Studio Code is a lightweight yet powerful source code editor with built-in Git integration, debugging, an integrated terminal, and rich extension support.</p>
     <p>It supports development across major programming languages and includes AI-powered features such as chat, agent mode, and next edit suggestions that adapt to your workflow.</p>
-    <p>IMPORTANT: To use certain features in this flatpacked version (like the integrated terminal), please read the linked documentation.</p>
+    <p>For packaging-specific usage notes, please read the linked documentation.</p>
   </description>
   <screenshots>
     <screenshot type="default">
@@ -25,49 +27,31 @@
   </content_rating>
   <releases>
     <release version="1.109.2" date="2026-02-11">
-      <description>
-        <p><a href="https://code.visualstudio.com/updates/v1_109">Release notes</a></p>
-      </description>
+      <url type="details">https://code.visualstudio.com/updates/v1_109</url>
     </release>
     <release version="1.109.0" date="2026-02-04">
-      <description>
-        <p><a href="https://code.visualstudio.com/updates/v1_109">Release notes</a></p>
-      </description>
+      <url type="details">https://code.visualstudio.com/updates/v1_109</url>
     </release>
     <release version="1.108.2" date="2026-01-23">
-      <description>
-        <p><a href="https://code.visualstudio.com/updates/v1_108">Release notes</a></p>
-      </description>
+      <url type="details">https://code.visualstudio.com/updates/v1_108</url>
     </release>
     <release version="1.108.1" date="2026-01-16">
-      <description>
-        <p><a href="https://code.visualstudio.com/updates/v1_108">Release notes</a></p>
-      </description>
+      <url type="details">https://code.visualstudio.com/updates/v1_108</url>
     </release>
     <release version="1.107.1" date="2025-12-17">
-      <description>
-        <p><a href="https://code.visualstudio.com/updates/v1_107">Release notes</a></p>
-      </description>
+      <url type="details">https://code.visualstudio.com/updates/v1_107</url>
     </release>
     <release version="1.107.0" date="2025-12-10">
-      <description>
-        <p><a href="https://code.visualstudio.com/updates/v1_107">Release notes</a></p>
-      </description>
+      <url type="details">https://code.visualstudio.com/updates/v1_107</url>
     </release>
     <release version="1.106.3" date="2025-11-26">
-      <description>
-        <p><a href="https://code.visualstudio.com/updates/v1_106">Release notes</a></p>
-      </description>
+      <url type="details">https://code.visualstudio.com/updates/v1_106</url>
     </release>
     <release version="1.106.0" date="2025-11-12">
-      <description>
-        <p><a href="https://code.visualstudio.com/updates/v1_106">Release notes</a></p>
-      </description>
+      <url type="details">https://code.visualstudio.com/updates/v1_106</url>
     </release>
     <release version="1.105.1" date="2025-10-15">
-      <description>
-        <p><a href="https://code.visualstudio.com/updates/v1_105">Release notes</a></p>
-      </description>
+      <url type="details">https://code.visualstudio.com/updates/v1_105</url>
     </release>
   </releases>
 </component>

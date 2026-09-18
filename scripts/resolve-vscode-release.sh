@@ -27,10 +27,13 @@ case "$CHANNEL" in
     ;;
 esac
 
-CDN_URL=$(curl -sIL -o /dev/null -w '%{url_effective}' "https://update.code.visualstudio.com/latest/linux-x64/${DOWNLOAD_CHANNEL}")
+CDN_URL=$(curl --fail --silent --show-error --location --head \
+  --output /dev/null \
+  --write-out '%{url_effective}' \
+  "https://update.code.visualstudio.com/latest/linux-x64/${DOWNLOAD_CHANNEL}")
 echo "Resolved CDN URL: ${CDN_URL}"
 
-curl -L --fail -o "${ARCHIVE_PATH}" "${CDN_URL}"
+curl --fail --location --retry 3 --show-error --output "${ARCHIVE_PATH}" "${CDN_URL}"
 if [ ! -s "${ARCHIVE_PATH}" ]; then
   echo "Error: download failed or archive is empty" >&2
   exit 1
@@ -43,7 +46,8 @@ if [ -n "${PACKAGE_JSON_PATH}" ]; then
   VERSION=$(tar -xOf "${ARCHIVE_PATH}" "${PACKAGE_JSON_PATH}" | sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
 fi
 if [ -z "${VERSION}" ]; then
-  VERSION="unknown"
+  echo "Error: unable to detect VS Code version from ${ARCHIVE_PATH}" >&2
+  exit 1
 fi
 
 TAG="${TAG_PREFIX}-${SHA:0:12}"
@@ -64,6 +68,7 @@ fi
   echo "sha=${SHA}"
   echo "version=${VERSION}"
   echo "url=${CDN_URL}"
+  echo "archive_path=${ARCHIVE_PATH}"
   echo "tag=${TAG}"
   echo "build_needed=${BUILD_NEEDED}"
   echo "should_build=${SHOULD_BUILD}"

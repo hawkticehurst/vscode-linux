@@ -5,8 +5,11 @@ vendor
 build-dir/
 repo/
 .flatpak-builder/
+.build-flatpak.*
+.com.visualstudio*.yaml.*
 *.flatpak
 *.AppImage
+SHA256SUMS
 
 # Temporary editor/shell files
 *~

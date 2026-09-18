@@ -7,6 +7,6 @@ Icon=com.visualstudio.code.insiders
 Type=Application
 NoDisplay=true
 StartupNotify=true
-Categories=Utility;TextEditor;Development;IDE;
+Categories=Utility;
 MimeType=x-scheme-handler/vscode-insiders;
 Keywords=vscode;insiders;

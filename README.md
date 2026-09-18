@@ -4,13 +4,16 @@ A set of automated build pipelines for VS Code Stable and VS Code Insiders Flatp
 
 ## Install
 
-Stable releases are built manually. Insiders releases are checked every 6 hours and published automatically when a new upstream Insiders archive is detected.
+Stable releases are built manually. Insiders releases are checked every 12 hours and published automatically when a new upstream Insiders archive is detected.
 
-Check the latest published builds on the Releases page: https://github.com/hawkticehurst/vscode-flatpak/releases.
+Check the latest published builds on the Releases page: https://github.com/hawkticehurst/vscode-linux/releases.
 
 After downloading a release asset, install or run it from the directory where it was saved:
 
 ```sh
+# Optional: verify both downloaded package files against SHA256SUMS
+sha256sum --check SHA256SUMS
+
 # Stable Flatpak build artifact
 flatpak install --user ./vscode-flatpak-stable.flatpak
 
@@ -26,11 +29,12 @@ chmod +x ./vscode-appimage-insiders.AppImage
 ./vscode-appimage-insiders.AppImage
 ```
 
-The AppImages expose `code.desktop` and `code-insiders.desktop` entries so
-Wayland compositors can associate their windows with the packaged product
-icons. Their launch commands also set the application class expected when
-GearLever installs the entries under names derived from their display names.
-The entries retain `StartupWMClass` for X11/XWayland compatibility.
+The AppImages expose canonical `com.visualstudio.code.desktop` and
+`com.visualstudio.code.insiders.desktop` entries. Their launchers set the XDG
+application ID expected when GearLever installs entries under names derived
+from their display names, allowing Wayland compositors to associate running
+windows with the packaged product icons. The generated entries set the same
+identity through `StartupWMClass` for X11/XWayland compatibility.
 
 For a GUI-based experience, you can also use [Warehouse](https://flathub.org/en/apps/io.github.flattool.Warehouse) to manage the installation of these apps.
 
@@ -153,6 +157,10 @@ Artifacts produced by CI:
 - Insiders Flatpak: `vscode-flatpak-insider.flatpak`
 - Stable AppImage: `vscode-appimage-stable.AppImage`
 - Insiders AppImage: `vscode-appimage-insiders.AppImage`
+- SHA-256 checksums: `SHA256SUMS`
+
+The AppImages currently target x86-64 Linux and use the same minimum host
+library requirements as Microsoft's upstream VS Code tarballs.
 
 To build locally:
 
@@ -174,11 +182,15 @@ bash scripts/build-flatpak.sh insiders "$INSIDERS_URL" "$INSIDERS_SHA" ./vscode-
 
 # Build Stable AppImage
 STABLE_URL=$(curl -sIL -o /dev/null -w '%{url_effective}' https://update.code.visualstudio.com/latest/linux-x64/stable)
-bash scripts/build-appimage.sh stable "$STABLE_URL" "local" ./vscode-appimage-stable.AppImage
+curl -L --fail -o /tmp/vscode-stable.tar.gz "$STABLE_URL"
+STABLE_SHA=$(sha256sum /tmp/vscode-stable.tar.gz | awk '{print $1}')
+bash scripts/build-appimage.sh stable /tmp/vscode-stable.tar.gz "$STABLE_SHA" "local" ./vscode-appimage-stable.AppImage
 
 # Build Insiders AppImage
 INSIDERS_URL=$(curl -sIL -o /dev/null -w '%{url_effective}' https://update.code.visualstudio.com/latest/linux-x64/insider)
-bash scripts/build-appimage.sh insiders "$INSIDERS_URL" "local" ./vscode-appimage-insiders.AppImage
+curl -L --fail -o /tmp/vscode-insiders.tar.gz "$INSIDERS_URL"
+INSIDERS_SHA=$(sha256sum /tmp/vscode-insiders.tar.gz | awk '{print $1}')
+bash scripts/build-appimage.sh insiders /tmp/vscode-insiders.tar.gz "$INSIDERS_SHA" "local" ./vscode-appimage-insiders.AppImage
 ```
 
 > **Note:** `url: PLACEHOLDER_URL` and `sha256: PLACEHOLDER` in the manifests are replaced automatically by the build scripts. You do not need to edit the manifests manually for local builds.
@@ -187,7 +199,7 @@ bash scripts/build-appimage.sh insiders "$INSIDERS_URL" "local" ./vscode-appimag
 
 If using GearLever, configure GitHub updates with these values:
 
-- Repo: `hawkticehurst/vscode-flatpak`
+- Repo: `hawkticehurst/vscode-linux`
 - Release file name: `vscode-appimage-insiders.AppImage`
 - Allow pre-releases: `Off`
 

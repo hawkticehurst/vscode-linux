@@ -54,9 +54,20 @@ jobs:
         run: |
           bash scripts/build-appimage.sh \
             stable \
-            "${{ steps.stable.outputs.url }}" \
+            "${{ steps.stable.outputs.archive_path }}" \
+            "${{ steps.stable.outputs.sha }}" \
             "${{ steps.stable.outputs.version }}" \
             release/vscode-appimage-stable.AppImage
+
+      - name: Generate release checksums
+        run: |
+          (
+            cd release
+            sha256sum \
+              vscode-flatpak-stable.flatpak \
+              vscode-appimage-stable.AppImage \
+              > SHA256SUMS
+          )
 
       - name: Prepare release metadata
         id: release_meta
@@ -89,6 +100,7 @@ jobs:
             gh release upload "${{ steps.release_meta.outputs.tag }}" \
               release/vscode-flatpak-stable.flatpak \
               release/vscode-appimage-stable.AppImage \
+              release/SHA256SUMS \
               --clobber
             gh release edit "${{ steps.release_meta.outputs.tag }}" \
               --title "${{ steps.release_meta.outputs.title }}" \
@@ -97,6 +109,7 @@ jobs:
             gh release create "${{ steps.release_meta.outputs.tag }}" \
               release/vscode-flatpak-stable.flatpak \
               release/vscode-appimage-stable.AppImage \
+              release/SHA256SUMS \
               --title "${{ steps.release_meta.outputs.title }}" \
               --notes "${{ steps.release_meta.outputs.notes }}"
           fi

@@ -4,13 +4,15 @@
   <metadata_license>MIT</metadata_license>
   <project_license>LicenseRef-proprietary=https://code.visualstudio.com/license</project_license>
   <name>Visual Studio Code - Insiders</name>
-  <developer_name>Microsoft Corporation</developer_name>
+  <developer id="com.microsoft">
+    <name>Microsoft Corporation</name>
+  </developer>
   <url type="homepage">https://code.visualstudio.com/insiders</url>
-  <url type="help">https://github.com/hawkticehurst/vscode-flatpak?tab=readme-ov-file#usage</url>
+  <url type="help">https://github.com/hawkticehurst/vscode-linux?tab=readme-ov-file#usage</url>
   <summary>The open source AI code editor</summary>
   <description>
     <p>Visual Studio Code Insiders provides early access to upcoming features and daily updates.</p>
-    <p>IMPORTANT: To use certain features in this flatpacked version (like the integrated terminal), please read the linked documentation.</p>
+    <p>For packaging-specific usage notes, please read the linked documentation.</p>
   </description>
   <screenshots>
     <screenshot type="default">
@@ -24,9 +26,7 @@
   </content_rating>
   <releases>
     <release version="1.110" date="2026-02-24">
-      <description>
-        <p><a href="https://code.visualstudio.com/updates/v1_110">Release notes</a></p>
-      </description>
+      <url type="details">https://code.visualstudio.com/updates/v1_110</url>
     </release>
   </releases>
 </component>
