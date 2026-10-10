@@ -22,6 +22,15 @@ APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/${A
 APPIMAGE_RUNTIME_VERSION="20251108"
 APPIMAGE_RUNTIME_SHA="2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
 APPIMAGE_RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/${APPIMAGE_RUNTIME_VERSION}/runtime-x86_64"
+UPDATE_REPOSITORY_SLUG="${GITHUB_REPOSITORY:-hawkticehurst/vscode-linux}"
+
+if [[ ! "${UPDATE_REPOSITORY_SLUG}" =~ ^[^/]+/[^/]+$ ]]; then
+  echo "Invalid GitHub repository slug: ${UPDATE_REPOSITORY_SLUG}" >&2
+  exit 1
+fi
+
+UPDATE_OWNER="${UPDATE_REPOSITORY_SLUG%%/*}"
+UPDATE_REPOSITORY="${UPDATE_REPOSITORY_SLUG#*/}"
 
 case "${CHANNEL}" in
   stable)
@@ -33,6 +42,8 @@ case "${CHANNEL}" in
     METAINFO_SOURCE="${REPO_ROOT}/flatpak/stable/com.visualstudio.code.metainfo.xml"
     PNG_GLOB="${REPO_ROOT}/assets/icons/vscode_*.png"
     SVG_SOURCE="${REPO_ROOT}/assets/icons/vscode.svg"
+    UPDATE_RELEASE="latest"
+    UPDATE_FILENAME="vscode-appimage-stable.AppImage.zsync"
     ;;
   insiders)
     APP_ID="com.visualstudio.code.insiders"
@@ -43,12 +54,16 @@ case "${CHANNEL}" in
     METAINFO_SOURCE="${REPO_ROOT}/flatpak/insiders/com.visualstudio.code.insiders.metainfo.xml"
     PNG_GLOB="${REPO_ROOT}/assets/icons/vscode_insiders_*.png"
     SVG_SOURCE="${REPO_ROOT}/assets/icons/vscode_insiders.svg"
+    UPDATE_RELEASE="latest-pre"
+    UPDATE_FILENAME="vscode-appimage-insiders.AppImage.zsync"
     ;;
   *)
     echo "Unsupported channel: ${CHANNEL}" >&2
     exit 1
     ;;
 esac
+
+UPDATE_INFORMATION="gh-releases-zsync|${UPDATE_OWNER}|${UPDATE_REPOSITORY}|${UPDATE_RELEASE}|${UPDATE_FILENAME}"
 
 if [ ! -f "${ARCHIVE_PATH}" ]; then
   echo "VS Code archive does not exist: ${ARCHIVE_PATH}" >&2
@@ -57,6 +72,11 @@ fi
 
 if [[ ! "${ARCHIVE_SHA}" =~ ^[[:xdigit:]]{64}$ ]]; then
   echo "Invalid SHA-256 checksum: ${ARCHIVE_SHA}" >&2
+  exit 1
+fi
+
+if ! command -v zsyncmake >/dev/null 2>&1; then
+  echo "zsyncmake is required to generate AppImage update metadata" >&2
   exit 1
 fi
 
@@ -184,6 +204,25 @@ printf '%s  %s\n' "${APPIMAGE_RUNTIME_SHA}" "${APPIMAGE_RUNTIME_PATH}" | sha256s
 mkdir -p "$(dirname "${OUTPUT_PATH}")"
 APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 VERSION="${VERSION}" \
   "${APPIMAGETOOL_PATH}" \
+  --no-appstream \
   --runtime-file "${APPIMAGE_RUNTIME_PATH}" \
+  --updateinformation "${UPDATE_INFORMATION}" \
   "${APPDIR}" \
   "${OUTPUT_PATH}"
+
+zsyncmake \
+  -u "${UPDATE_FILENAME%.zsync}" \
+  -o "${OUTPUT_PATH}.zsync" \
+  "${OUTPUT_PATH}"
+
+if [ ! -s "${OUTPUT_PATH}.zsync" ]; then
+  echo "zsyncmake did not generate update metadata: ${OUTPUT_PATH}.zsync" >&2
+  exit 1
+fi
+
+APPIMAGE_PATH=$(realpath "${OUTPUT_PATH}")
+EMBEDDED_UPDATE_INFORMATION=$("${APPIMAGE_PATH}" --appimage-updateinformation)
+if [ "${EMBEDDED_UPDATE_INFORMATION}" != "${UPDATE_INFORMATION}" ]; then
+  echo "Unexpected embedded update information: ${EMBEDDED_UPDATE_INFORMATION}" >&2
+  exit 1
+fi

@@ -26,7 +26,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt update
-          sudo apt install -y curl tar desktop-file-utils flatpak flatpak-builder
+          sudo apt install -y curl tar desktop-file-utils flatpak flatpak-builder zsync
 
       - name: Add Flathub and install SDK
         run: |
@@ -75,6 +75,7 @@ jobs:
             sha256sum \
               vscode-flatpak-insider.flatpak \
               vscode-appimage-insiders.AppImage \
+              vscode-appimage-insiders.AppImage.zsync \
               > SHA256SUMS
           )
 
@@ -115,18 +116,22 @@ jobs:
             gh release upload "${{ steps.release_meta.outputs.tag }}" \
               release/vscode-flatpak-insider.flatpak \
               release/vscode-appimage-insiders.AppImage \
+              release/vscode-appimage-insiders.AppImage.zsync \
               release/SHA256SUMS \
               --clobber
             gh release edit "${{ steps.release_meta.outputs.tag }}" \
               --title "${{ steps.release_meta.outputs.title }}" \
-              --notes "${{ steps.release_meta.outputs.notes }}"
+              --notes "${{ steps.release_meta.outputs.notes }}" \
+              --prerelease
           else
             gh release create "${{ steps.release_meta.outputs.tag }}" \
               release/vscode-flatpak-insider.flatpak \
               release/vscode-appimage-insiders.AppImage \
+              release/vscode-appimage-insiders.AppImage.zsync \
               release/SHA256SUMS \
               --title "${{ steps.release_meta.outputs.title }}" \
-              --notes "${{ steps.release_meta.outputs.notes }}"
+              --notes "${{ steps.release_meta.outputs.notes }}" \
+              --prerelease
           fi
 
       - name: Tag processed Insiders archive

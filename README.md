@@ -36,6 +36,12 @@ from their display names, allowing Wayland compositors to associate running
 windows with the packaged product icons. The generated entries set the same
 identity through `StartupWMClass` for X11/XWayland compatibility.
 
+The AppImages also embed AppImage update information for this repository.
+Compatible tools such as Gear Lever can discover updates automatically; Stable
+tracks the latest regular GitHub release, while Insiders tracks the latest
+prerelease. Each release includes the corresponding `.zsync` metadata used for
+bandwidth-efficient updates.
+
 For a GUI-based experience, you can also use [Warehouse](https://flathub.org/en/apps/io.github.flattool.Warehouse) to manage the installation of these apps.
 
 ## Usage
@@ -157,12 +163,17 @@ Artifacts produced by CI:
 - Insiders Flatpak: `vscode-flatpak-insider.flatpak`
 - Stable AppImage: `vscode-appimage-stable.AppImage`
 - Insiders AppImage: `vscode-appimage-insiders.AppImage`
+- Stable AppImage update metadata: `vscode-appimage-stable.AppImage.zsync`
+- Insiders AppImage update metadata: `vscode-appimage-insiders.AppImage.zsync`
 - SHA-256 checksums: `SHA256SUMS`
 
 The AppImages currently target x86-64 Linux and use the same minimum host
 library requirements as Microsoft's upstream VS Code tarballs.
 
 To build locally:
+
+The AppImage build requires `zsyncmake`, typically provided by your
+distribution's `zsync` package. The release workflows install it automatically.
 
 ```sh
 # Install flatpak-builder if not already installed
@@ -197,11 +208,10 @@ bash scripts/build-appimage.sh insiders /tmp/vscode-insiders.tar.gz "$INSIDERS_S
 
 ## GearLever
 
-If using GearLever, configure GitHub updates with these values:
-
-- Repo: `hawkticehurst/vscode-linux`
-- Release file name: `vscode-appimage-insiders.AppImage`
-- Allow pre-releases: `Off`
+New Stable and Insiders AppImages contain their GitHub update source, so
+Gear Lever can detect the correct channel without manual source configuration.
+Stable releases are published as regular releases and Insiders releases as
+prereleases to keep the two update streams separate.
 
 Notes:
 
