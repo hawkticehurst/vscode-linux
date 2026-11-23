@@ -4,7 +4,7 @@ A set of automated build pipelines for VS Code Stable and VS Code Insiders Flatp
 
 ## Install
 
-Stable releases are built manually. Insiders releases are checked every 12 hours and published automatically when a new upstream Insiders archive is detected.
+Stable releases are built manually. Insiders releases are checked every 6 hours and published automatically when a new upstream Insiders archive is detected.
 
 Check the latest published builds on the Releases page: https://github.com/hawkticehurst/vscode-linux/releases.
 
@@ -155,7 +155,7 @@ GitHub Actions workflows:
 
 The Stable workflow is manual and always rebuilds the current Stable Flatpak and AppImage assets before creating or updating a Stable release.
 
-The Insiders workflow runs on a 12-hour cron and publishes a release when a new upstream Insiders archive SHA is detected. Manual runs are also enabled and will create or update the current Insiders release so the workflow can be verified on demand. Processed upstream SHAs are tracked with lightweight git tags.
+The Insiders workflow runs on a 6-hour cron and publishes a release when a new upstream Insiders archive SHA is detected. Manual runs are also enabled and will create or update the current Insiders release so the workflow can be verified on demand. Processed upstream SHAs are tracked with lightweight git tags, and release tags include the upstream UTC build timestamp before the short SHA so newer builds for the same VS Code version always sort ahead of older ones in GitHub Releases and AppImage updaters.
 
 Artifacts produced by CI:
 

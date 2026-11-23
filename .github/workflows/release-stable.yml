@@ -21,6 +21,15 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
+      - name: Resolve Stable archive
+        id: stable
+        run: |
+          bash scripts/resolve-vscode-release.sh \
+            stable \
+            vscode-stable-sha \
+            "$GITHUB_OUTPUT" \
+            "${{ github.event_name }}"
+
       - name: Install build dependencies
         run: |
           sudo apt update
@@ -32,15 +41,6 @@ jobs:
           sudo flatpak install -y flathub \
             org.freedesktop.Sdk//25.08 \
             org.electronjs.Electron2.BaseApp//25.08
-
-      - name: Resolve Stable archive
-        id: stable
-        run: |
-          bash scripts/resolve-vscode-release.sh \
-            stable \
-            vscode-stable-sha \
-            "$GITHUB_OUTPUT" \
-            "${{ github.event_name }}"
 
       - name: Build Stable Flatpak
         run: |
@@ -78,8 +78,11 @@ jobs:
           }
 
           version='${{ steps.stable.outputs.version }}'
+          commit='${{ steps.stable.outputs.commit }}'
+          build_timestamp='${{ steps.stable.outputs.build_timestamp }}'
+          build_date='${{ steps.stable.outputs.build_date }}'
           sha='${{ steps.stable.outputs.sha }}'
-          release_tag="vscode-stable-$(sanitize "${version}")-${sha:0:7}"
+          release_tag="vscode-stable-$(sanitize "${version}")-${build_timestamp}-${sha:0:7}"
           release_title="VS Code Stable v${version}"
 
           {
@@ -89,6 +92,8 @@ jobs:
             echo "Manual release containing the latest VS Code Stable Flatpak and AppImage builds."
             echo
             echo "Stable version: ${version}"
+            echo "Stable commit: ${commit}"
+            echo "Stable build date: ${build_date}"
             echo "Stable SHA: ${sha}"
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
@@ -114,6 +119,7 @@ jobs:
               release/vscode-appimage-stable.AppImage \
               release/vscode-appimage-stable.AppImage.zsync \
               release/SHA256SUMS \
+              --target "${{ github.sha }}" \
               --title "${{ steps.release_meta.outputs.title }}" \
               --notes "${{ steps.release_meta.outputs.notes }}" \
               --latest
