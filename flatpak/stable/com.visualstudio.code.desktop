@@ -2,7 +2,7 @@
 Name=Visual Studio Code
 Comment=The open source AI code editor
 GenericName=Text Editor
-Exec=code --reuse-window %F
+Exec=code %F
 Icon=com.visualstudio.code
 Type=Application
 StartupNotify=true

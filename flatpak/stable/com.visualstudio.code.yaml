@@ -1,12 +1,15 @@
 app-id: com.visualstudio.code
 runtime: org.freedesktop.Sdk
-runtime-version: "25.08"
+runtime-version: "26.08"
 sdk: org.freedesktop.Sdk
 base: org.electronjs.Electron2.BaseApp
-base-version: "25.08"
+base-version: "26.08"
 command: code
 tags: [proprietary]
 separate-locales: false
+
+build-options:
+  no-debuginfo: true
 
 finish-args:
   - --require-version=0.10.3
@@ -36,6 +39,8 @@ finish-args:
   - --talk-name=org.freedesktop.Flatpak
   - --talk-name=org.freedesktop.Notifications
   - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.kwalletd5
+  - --talk-name=org.kde.kwalletd6
   - --talk-name=com.canonical.AppMenu.Registrar
   - --talk-name=com.canonical.AppMenu.Registrar.*
   - --system-talk-name=org.freedesktop.login1
@@ -50,7 +55,7 @@ add-extensions:
   com.visualstudio.code.tool:
     directory: tools
     subdirectories: true
-    version: "25.08"
+    version: "26.08"
     add-ld-path: lib
     no-autodownload: true
 
@@ -65,16 +70,38 @@ modules:
     buildsystem: simple
 
     build-commands:
-      # Install VS Code files
+      # Install VS Code files cleanly without copying packaging sources
       - mkdir -p /app/vscode
-      - cp -r * /app/vscode
+      - cp -a vscode/. /app/vscode/
+
+      # Patch Wayland desktopName and disable upstream tarball update notifications
+      - |
+        python3 - <<'PY'
+        import json
+
+        pkg_path = "/app/vscode/resources/app/package.json"
+        with open(pkg_path, "r", encoding="utf-8") as fh:
+            pkg = json.load(fh)
+        pkg["desktopName"] = "com.visualstudio.code.desktop"
+        with open(pkg_path, "w", encoding="utf-8") as fh:
+            json.dump(pkg, fh, indent=2)
+            fh.write("\n")
+
+        prod_path = "/app/vscode/resources/app/product.json"
+        with open(prod_path, "r", encoding="utf-8") as fh:
+            prod = json.load(fh)
+        prod.pop("updateUrl", None)
+        with open(prod_path, "w", encoding="utf-8") as fh:
+            json.dump(prod, fh, indent=2)
+            fh.write("\n")
+        PY
 
       # Install launcher script
-      - install -Dm755 code.sh /app/bin/code
+      - install -Dm755 flatpak-launcher.sh /app/bin/code
 
-      # Ensure helper binaries are executable
-      - chmod +x /app/vscode/code
-      - chmod +x /app/vscode/chrome-sandbox || true
+      # Ensure binaries have clean non-SUID executable permissions
+      - chmod 0755 /app/vscode/code
+      - chmod 0755 /app/vscode/chrome-sandbox || true
 
       # Install desktop integration files
       - install -Dm644 vscode_64.png /app/share/icons/hicolor/64x64/apps/com.visualstudio.code.png
@@ -85,19 +112,20 @@ modules:
       - install -Dm644 com.visualstudio.code.metainfo.xml -t /app/share/metainfo
       - install -Dm644 com.visualstudio.code.desktop -t /app/share/applications
       - install -Dm644 com.visualstudio.code-url-handler.desktop -t /app/share/applications
-      - install -Dm644 com.visualstudio.code-workspace.xml -t /app/share/mime/packages
+      - install -Dm644 com.visualstudio.code-workspace.xml /app/share/mime/packages/com.visualstudio.code-workspace.xml
       - install -Dm644 npmrc -t /app/etc
 
       # Create tools extension mount point
-      - mkdir /app/tools
+      - mkdir -p /app/tools
 
     sources:
       - type: archive
         url: PLACEHOLDER_URL
         archive-type: tar-gzip
         sha256: PLACEHOLDER
+        dest: vscode
       - type: file
-        path: ../../scripts/code.sh
+        path: ../../scripts/flatpak-launcher.sh
       - type: file
         path: ../../assets/npmrc
       - type: file
@@ -125,8 +153,8 @@ modules:
       - install -Dm644 ../krb5.conf /app/etc/krb5.conf
     sources:
       - type: archive
-        url: https://kerberos.org/dist/krb5/1.22/krb5-1.22.2.tar.gz
-        sha256: 3243ffbc8ea4d4ac22ddc7dd2a1dc54c57874c40648b60ff97009763554eaf13
+        url: https://kerberos.org/dist/krb5/1.22/krb5-1.22.3.tar.gz
+        sha256: fe90af8441ad9fa9b064b8e53077cefb782a96f8a68276b031dc54af1789ff0b
       - type: file
         path: ../../assets/krb5.conf
 

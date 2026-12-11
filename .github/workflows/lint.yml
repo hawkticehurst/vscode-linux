@@ -1,0 +1,58 @@
+name: Lint Repository
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install lint tools
+        run: |
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get update
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            appstream \
+            desktop-file-utils \
+            python3-yaml \
+            shellcheck
+
+      - name: ShellCheck scripts
+        run: shellcheck scripts/*.sh
+
+      - name: Validate desktop entries
+        run: desktop-file-validate flatpak/stable/*.desktop flatpak/insiders/*.desktop
+
+      - name: Validate AppStream metadata
+        run: appstreamcli validate --no-net flatpak/stable/*.metainfo.xml flatpak/insiders/*.metainfo.xml
+
+      - name: Validate YAML and SVG hygiene
+        run: |
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+          import yaml
+
+          yaml_files = sorted(
+              glob.glob(".github/workflows/*.yml") + glob.glob("flatpak/*/*.yaml")
+          )
+          for path in yaml_files:
+              with open(path, "r", encoding="utf-8") as fh:
+                  yaml.safe_load(fh)
+              print(f"YAML OK: {path}")
+
+          for svg_path in sorted(glob.glob("assets/icons/*.svg")):
+              root = ET.parse(svg_path).getroot()
+              if "viewBox" not in root.attrib:
+                  raise SystemExit(f"Missing viewBox in {svg_path}")
+              print(f"SVG OK: {svg_path}")
+          PY

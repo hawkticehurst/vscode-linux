@@ -1,0 +1,317 @@
+name: Release VS Code Channel (Reusable)
+
+on:
+  workflow_call:
+    inputs:
+      channel:
+        description: "Release channel (stable or insiders)"
+        required: true
+        type: string
+      tag_prefix:
+        description: "Lightweight SHA tracking tag prefix, or 'none' to disable"
+        required: false
+        default: "none"
+        type: string
+      prerelease:
+        description: "Publish GitHub release as a prerelease"
+        required: false
+        default: false
+        type: boolean
+      prune_insiders_releases:
+        description: "Prune old Insiders prereleases and orphaned SHA tracking tags"
+        required: false
+        default: false
+        type: boolean
+      retain_releases:
+        description: "Number of recent Insiders prereleases to keep when pruning"
+        required: false
+        default: 14
+        type: number
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          fetch-tags: ${{ inputs.tag_prefix != 'none' }}
+
+      - name: Resolve VS Code archive
+        id: release
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          TAG_PREFIX: ${{ inputs.tag_prefix }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          bash scripts/resolve-vscode-release.sh \
+            "${CHANNEL}" \
+            "${TAG_PREFIX}" \
+            "${GITHUB_OUTPUT}" \
+            "${EVENT_NAME}"
+
+      - name: Skip build
+        if: steps.release.outputs.should_build != 'true'
+        run: echo "No new archive detected for ${{ inputs.channel }}. Skipping build steps."
+
+      - name: Install build dependencies
+        if: steps.release.outputs.should_build == 'true'
+        run: |
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get update
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            appstream \
+            ca-certificates \
+            curl \
+            desktop-file-utils \
+            flatpak \
+            flatpak-builder \
+            python3 \
+            tar \
+            zsync
+
+      - name: Cache flatpak-builder ccache
+        if: steps.release.outputs.should_build == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/flatpak-builder-state/ccache
+          key: flatpak-ccache-${{ inputs.channel }}-26.08-${{ hashFiles('flatpak/**/com.visualstudio.code*.yaml', 'assets/krb5.conf') }}
+          restore-keys: |
+            flatpak-ccache-${{ inputs.channel }}-26.08-
+
+      - name: Add Flathub and install SDK
+        if: steps.release.outputs.should_build == 'true'
+        run: |
+          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install -y --noninteractive flathub \
+            org.freedesktop.Sdk//26.08 \
+            org.electronjs.Electron2.BaseApp//26.08
+
+      - name: Build Flatpak
+        if: steps.release.outputs.should_build == 'true'
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          ARCHIVE_URL: ${{ steps.release.outputs.url }}
+          ARCHIVE_SHA: ${{ steps.release.outputs.sha }}
+          VERSION: ${{ steps.release.outputs.version }}
+          BUILD_DATE: ${{ steps.release.outputs.build_date }}
+          FLATPAK_BUILDER_STATE_DIR: ${{ runner.temp }}/flatpak-builder-state
+        run: |
+          bash scripts/build-flatpak.sh \
+            "${CHANNEL}" \
+            "${ARCHIVE_URL}" \
+            "${ARCHIVE_SHA}" \
+            "release/vscode-flatpak-${CHANNEL}.flatpak" \
+            "${VERSION}" \
+            "${BUILD_DATE}"
+
+      - name: Build AppImage
+        if: steps.release.outputs.should_build == 'true'
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          ARCHIVE_PATH: ${{ steps.release.outputs.archive_path }}
+          ARCHIVE_SHA: ${{ steps.release.outputs.sha }}
+          VERSION: ${{ steps.release.outputs.version }}
+          COMMIT_SHORT: ${{ steps.release.outputs.commit_short }}
+          BUILD_DATE: ${{ steps.release.outputs.build_date }}
+        run: |
+          if [ "${CHANNEL}" = "insiders" ]; then
+            APPIMAGE_VERSION="${VERSION}+${COMMIT_SHORT}"
+          else
+            APPIMAGE_VERSION="${VERSION}"
+          fi
+          bash scripts/build-appimage.sh \
+            "${CHANNEL}" \
+            "${ARCHIVE_PATH}" \
+            "${ARCHIVE_SHA}" \
+            "${APPIMAGE_VERSION}" \
+            "release/vscode-appimage-${CHANNEL}.AppImage" \
+            "${BUILD_DATE}"
+
+      - name: Generate release checksums
+        if: steps.release.outputs.should_build == 'true'
+        env:
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          (
+            cd release
+            sha256sum \
+              "vscode-flatpak-${CHANNEL}.flatpak" \
+              "vscode-appimage-${CHANNEL}.AppImage" \
+              "vscode-appimage-${CHANNEL}.AppImage.zsync" \
+              > SHA256SUMS
+          )
+
+      - name: Prepare release metadata
+        if: steps.release.outputs.should_build == 'true'
+        id: release_meta
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          EVENT_NAME: ${{ github.event_name }}
+          VERSION: ${{ steps.release.outputs.version }}
+          COMMIT: ${{ steps.release.outputs.commit }}
+          COMMIT_SHORT: ${{ steps.release.outputs.commit_short }}
+          BUILD_TIMESTAMP: ${{ steps.release.outputs.build_timestamp }}
+          BUILD_DATE: ${{ steps.release.outputs.build_date }}
+          SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          sanitize() {
+            printf '%s' "$1" | tr -cs '[:alnum:]._-' '-'
+          }
+
+          release_tag="vscode-${CHANNEL}-$(sanitize "${VERSION}")-${BUILD_TIMESTAMP}-${SHA:0:7}"
+
+          if [ "${CHANNEL}" = "insiders" ]; then
+            label="Insiders"
+            release_title="VS Code Insiders v${VERSION} (${COMMIT_SHORT})"
+          else
+            label="Stable"
+            release_title="VS Code Stable v${VERSION}"
+          fi
+
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            trigger_desc="Manual"
+          else
+            trigger_desc="Automated"
+          fi
+
+          {
+            echo "tag=${release_tag}"
+            echo "title=${release_title}"
+            echo 'notes<<EOF'
+            echo "${trigger_desc} release containing the latest VS Code ${label} Flatpak and AppImage builds."
+            echo
+            echo "${label} version: ${VERSION}"
+            echo "${label} commit: ${COMMIT}"
+            echo "${label} build date: ${BUILD_DATE}"
+            echo "${label} SHA: ${SHA}"
+            echo 'EOF'
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Create or update GitHub release
+        if: steps.release.outputs.should_build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ inputs.channel }}
+          PRERELEASE: ${{ inputs.prerelease }}
+          RELEASE_TAG: ${{ steps.release_meta.outputs.tag }}
+          RELEASE_TITLE: ${{ steps.release_meta.outputs.title }}
+          RELEASE_NOTES: ${{ steps.release_meta.outputs.notes }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          assets=(
+            "release/vscode-flatpak-${CHANNEL}.flatpak"
+            "release/vscode-appimage-${CHANNEL}.AppImage"
+            "release/vscode-appimage-${CHANNEL}.AppImage.zsync"
+            "release/SHA256SUMS"
+          )
+
+          if [ "${PRERELEASE}" = "true" ]; then
+            channel_flag="--prerelease"
+          else
+            channel_flag="--latest"
+          fi
+
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" "${assets[@]}" --clobber
+            gh release edit "${RELEASE_TAG}" \
+              --title "${RELEASE_TITLE}" \
+              --notes "${RELEASE_NOTES}" \
+              "${channel_flag}"
+          else
+            gh release create "${RELEASE_TAG}" "${assets[@]}" \
+              --target "${TARGET_SHA}" \
+              --title "${RELEASE_TITLE}" \
+              --notes "${RELEASE_NOTES}" \
+              "${channel_flag}"
+          fi
+
+      - name: Tag processed archive
+        if: inputs.tag_prefix != 'none' && steps.release.outputs.build_needed == 'true' && steps.release.outputs.tag != ''
+        env:
+          TRACK_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag "${TRACK_TAG}"
+          git push origin "refs/tags/${TRACK_TAG}"
+
+      - name: Prune old Insiders prereleases and orphaned SHA tags
+        if: inputs.prune_insiders_releases && steps.release.outputs.should_build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RETAIN_RELEASES: ${{ inputs.retain_releases }}
+          CURRENT_RELEASE_TAG: ${{ steps.release_meta.outputs.tag }}
+          CURRENT_SHA_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+
+          repo = os.environ["REPO"]
+          retain = int(os.environ["RETAIN_RELEASES"])
+          current_release_tag = os.environ["CURRENT_RELEASE_TAG"]
+          current_sha_tag = os.environ.get("CURRENT_SHA_TAG", "")
+
+          raw = subprocess.check_output(
+              ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"],
+              text=True,
+          )
+          pages = json.loads(raw)
+          releases = [r for page in pages for r in page]
+
+          insiders_pre = [
+              r for r in releases
+              if r.get("prerelease") and r.get("tag_name", "").startswith("vscode-insiders-")
+          ]
+          insiders_pre.sort(key=lambda r: r.get("published_at") or r.get("created_at") or "", reverse=True)
+
+          to_delete = [
+              r for r in insiders_pre[retain:]
+              if r.get("tag_name") != current_release_tag
+          ]
+
+          deleted_tags = set()
+          for rel in to_delete:
+              tag = rel["tag_name"]
+              print(f"Pruning old Insiders prerelease: {tag}")
+              subprocess.run(
+                  ["gh", "release", "delete", tag, "--yes", "--cleanup-tag"],
+                  check=False,
+              )
+              deleted_tags.add(tag)
+
+          remaining_tags = {
+              r["tag_name"] for r in releases if r.get("tag_name") not in deleted_tags
+          }
+          remaining_tags.add(current_release_tag)
+          retained_short_shas = {
+              tag.rsplit("-", 1)[-1]
+              for tag in remaining_tags
+              if tag.startswith("vscode-insiders-") and "-" in tag
+          }
+
+          local_sha_tags = subprocess.check_output(
+              ["git", "tag", "--list", "vscode-insiders-sha-*"],
+              text=True,
+          ).splitlines()
+
+          for sha_tag in local_sha_tags:
+              if sha_tag == current_sha_tag:
+                  continue
+              short7 = sha_tag.removeprefix("vscode-insiders-sha-")[:7]
+              if short7 not in retained_short_shas:
+                  print(f"Pruning orphaned SHA tag: {sha_tag}")
+                  subprocess.run(
+                      ["git", "push", "origin", "--delete", sha_tag],
+                      check=False,
+                  )
+          PY

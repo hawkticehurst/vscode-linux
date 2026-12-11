@@ -2,8 +2,8 @@
 
 set -euo pipefail
 
-if [ "$#" -ne 4 ]; then
-  echo "Usage: $0 <stable|insiders> <tag-prefix> <output-file> <event-name>" >&2
+if [ "$#" -lt 4 ] || [ "$#" -gt 5 ]; then
+  echo "Usage: $0 <stable|insiders> <tag-prefix|none> <output-file> <event-name> [archive-dir]" >&2
   exit 1
 fi
 
@@ -11,18 +11,17 @@ CHANNEL="$1"
 TAG_PREFIX="$2"
 OUTPUT_FILE="$3"
 EVENT_NAME="$4"
+ARCHIVE_DIR="${5:-}"
 
-case "$CHANNEL" in
+case "${CHANNEL}" in
   stable)
     DOWNLOAD_CHANNEL="stable"
-    ARCHIVE_PATH="/tmp/vscode-stable.tar.gz"
     ;;
   insiders)
     DOWNLOAD_CHANNEL="insider"
-    ARCHIVE_PATH="/tmp/vscode-insiders.tar.gz"
     ;;
   *)
-    echo "Unsupported channel: $CHANNEL" >&2
+    echo "Unsupported channel: ${CHANNEL}" >&2
     exit 1
     ;;
 esac
@@ -48,8 +47,8 @@ if not url.startswith("https://"):
     raise SystemExit(f"Invalid upstream URL in metadata: {url!r}")
 if not re.fullmatch(r"[0-9a-f]{64}", sha):
     raise SystemExit(f"Invalid upstream sha256hash in metadata: {sha!r}")
-if not version:
-    raise SystemExit("Missing VS Code version in upstream metadata")
+if not re.fullmatch(r"[0-9A-Za-z._+-]+", version):
+    raise SystemExit(f"Invalid VS Code version in upstream metadata: {version!r}")
 if not re.fullmatch(r"[0-9a-fA-F]{7,40}", commit):
     raise SystemExit(f"Invalid upstream commit in metadata: {commit!r}")
 if not isinstance(raw_ts, (int, float)) or raw_ts <= 0:
@@ -82,11 +81,15 @@ BUILD_DATE="${METADATA_FIELDS[5]}"
 
 echo "Resolved CDN URL: ${CDN_URL}"
 
-TAG="${TAG_PREFIX}-${SHA:0:12}"
-
-if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
-  BUILD_NEEDED=false
+if [ -n "${TAG_PREFIX}" ] && [ "${TAG_PREFIX}" != "none" ]; then
+  TAG="${TAG_PREFIX}-${SHA:0:12}"
+  if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+    BUILD_NEEDED=false
+  else
+    BUILD_NEEDED=true
+  fi
 else
+  TAG=""
   BUILD_NEEDED=true
 fi
 
@@ -96,7 +99,18 @@ else
   SHOULD_BUILD="${BUILD_NEEDED}"
 fi
 
+ARCHIVE_PATH=""
 if [ "${SHOULD_BUILD}" = "true" ]; then
+  if [ -n "${ARCHIVE_DIR}" ]; then
+    mkdir -p "${ARCHIVE_DIR}"
+    DOWNLOAD_DIR="${ARCHIVE_DIR}"
+  else
+    TEMP_ROOT="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
+    mkdir -p "${TEMP_ROOT}"
+    DOWNLOAD_DIR=$(mktemp -d "${TEMP_ROOT%/}/vscode-release.XXXXXX")
+  fi
+
+  ARCHIVE_PATH="${DOWNLOAD_DIR}/vscode-${CHANNEL}-${SHA:0:12}.tar.gz"
   curl --fail --location --retry 3 --show-error --output "${ARCHIVE_PATH}" "${CDN_URL}"
   if [ ! -s "${ARCHIVE_PATH}" ]; then
     echo "Error: download failed or archive is empty" >&2

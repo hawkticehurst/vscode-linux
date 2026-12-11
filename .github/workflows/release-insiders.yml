@@ -3,7 +3,12 @@ name: Build VS Code Insiders Release
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 */6 * * *"
+    # Upstream VS Code Insiders builds typically start around 05:05 UTC (occasionally
+    # slipping to ~08:50 UTC) and 17:05 UTC, with occasional late/evening builds around
+    # 12:40 UTC and 00:45-01:10 UTC, plus ~60-90 min for build/signing/CDN propagation.
+    # Schedule off-minute (:23) checks right after those windows to avoid GitHub's
+    # top-of-hour queue lag and ensure overnight builds are ready before morning (EST/EDT).
+    - cron: "23 2,10,14,20 * * *"
 
 permissions:
   contents: write
@@ -13,140 +18,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-
-      - name: Resolve Insiders archive
-        id: insiders
-        run: |
-          bash scripts/resolve-vscode-release.sh \
-            insiders \
-            vscode-insiders-sha \
-            "$GITHUB_OUTPUT" \
-            "${{ github.event_name }}"
-
-      - name: Skip build
-        if: steps.insiders.outputs.should_build != 'true'
-        run: echo "No new Insiders archive detected. Skipping build steps."
-
-      - name: Install build dependencies
-        if: steps.insiders.outputs.should_build == 'true'
-        run: |
-          sudo apt update
-          sudo apt install -y curl tar desktop-file-utils flatpak flatpak-builder zsync
-
-      - name: Add Flathub and install SDK
-        if: steps.insiders.outputs.should_build == 'true'
-        run: |
-          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          sudo flatpak install -y flathub \
-            org.freedesktop.Sdk//25.08 \
-            org.electronjs.Electron2.BaseApp//25.08
-
-      - name: Build Insiders Flatpak
-        if: steps.insiders.outputs.should_build == 'true'
-        run: |
-          bash scripts/build-flatpak.sh \
-            insiders \
-            "${{ steps.insiders.outputs.url }}" \
-            "${{ steps.insiders.outputs.sha }}" \
-            release/vscode-flatpak-insider.flatpak
-
-      - name: Build Insiders AppImage
-        if: steps.insiders.outputs.should_build == 'true'
-        run: |
-          bash scripts/build-appimage.sh \
-            insiders \
-            "${{ steps.insiders.outputs.archive_path }}" \
-            "${{ steps.insiders.outputs.sha }}" \
-            "${{ steps.insiders.outputs.version }}+${{ steps.insiders.outputs.commit_short }}" \
-            release/vscode-appimage-insiders.AppImage
-
-      - name: Generate release checksums
-        if: steps.insiders.outputs.should_build == 'true'
-        run: |
-          (
-            cd release
-            sha256sum \
-              vscode-flatpak-insider.flatpak \
-              vscode-appimage-insiders.AppImage \
-              vscode-appimage-insiders.AppImage.zsync \
-              > SHA256SUMS
-          )
-
-      - name: Prepare release metadata
-        if: steps.insiders.outputs.should_build == 'true'
-        id: release_meta
-        run: |
-          sanitize() {
-            printf '%s' "$1" | tr -cs '[:alnum:]._-' '-'
-          }
-
-          version='${{ steps.insiders.outputs.version }}'
-          commit='${{ steps.insiders.outputs.commit }}'
-          commit_short='${{ steps.insiders.outputs.commit_short }}'
-          build_timestamp='${{ steps.insiders.outputs.build_timestamp }}'
-          build_date='${{ steps.insiders.outputs.build_date }}'
-          sha='${{ steps.insiders.outputs.sha }}'
-          release_tag="vscode-insiders-$(sanitize "${version}")-${build_timestamp}-${sha:0:7}"
-          release_title="VS Code Insiders v${version} (${commit_short})"
-
-          {
-            echo "tag=${release_tag}"
-            echo "title=${release_title}"
-            echo 'notes<<EOF'
-            if [ "${{ github.event_name }}" = 'workflow_dispatch' ]; then
-              echo "Manual release containing the latest VS Code Insiders Flatpak and AppImage builds."
-            else
-              echo "Automated release containing the latest VS Code Insiders Flatpak and AppImage builds."
-            fi
-            echo
-            echo "Insiders version: ${version}"
-            echo "Insiders commit: ${commit}"
-            echo "Insiders build date: ${build_date}"
-            echo "Insiders SHA: ${sha}"
-            echo 'EOF'
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Create or update GitHub release
-        if: steps.insiders.outputs.should_build == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "${{ steps.release_meta.outputs.tag }}" >/dev/null 2>&1; then
-            gh release upload "${{ steps.release_meta.outputs.tag }}" \
-              release/vscode-flatpak-insider.flatpak \
-              release/vscode-appimage-insiders.AppImage \
-              release/vscode-appimage-insiders.AppImage.zsync \
-              release/SHA256SUMS \
-              --clobber
-            gh release edit "${{ steps.release_meta.outputs.tag }}" \
-              --title "${{ steps.release_meta.outputs.title }}" \
-              --notes "${{ steps.release_meta.outputs.notes }}" \
-              --prerelease
-          else
-            gh release create "${{ steps.release_meta.outputs.tag }}" \
-              release/vscode-flatpak-insider.flatpak \
-              release/vscode-appimage-insiders.AppImage \
-              release/vscode-appimage-insiders.AppImage.zsync \
-              release/SHA256SUMS \
-              --target "${{ github.sha }}" \
-              --title "${{ steps.release_meta.outputs.title }}" \
-              --notes "${{ steps.release_meta.outputs.notes }}" \
-              --prerelease
-          fi
-
-      - name: Tag processed Insiders archive
-        if: steps.insiders.outputs.build_needed == 'true'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag "${{ steps.insiders.outputs.tag }}"
-          git push origin "refs/tags/${{ steps.insiders.outputs.tag }}"
+  release:
+    uses: ./.github/workflows/release-channel.yml
+    with:
+      channel: insiders
+      tag_prefix: vscode-insiders-sha
+      prerelease: true
+      prune_insiders_releases: true
+      retain_releases: 14

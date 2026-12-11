@@ -9,6 +9,8 @@ repo/
 .com.visualstudio*.yaml.*
 *.flatpak
 *.AppImage
+*.zsync
+release/
 SHA256SUMS
 
 # Temporary editor/shell files

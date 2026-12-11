@@ -2,7 +2,7 @@
 Name=Visual Studio Code - Insiders
 Comment=The open source AI code editor
 GenericName=Text Editor
-Exec=code-insiders --reuse-window %F
+Exec=code-insiders %F
 Icon=com.visualstudio.code.insiders
 Type=Application
 StartupNotify=true
